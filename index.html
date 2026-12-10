@@ -834,7 +834,7 @@ function extractFieldingGames(fieldingSplits) {
 
     fieldingSplits?.forEach(split => {
         const pos = split.position?.abbreviation;
-        const gp = split.stat?.gamesPlayed || 0;
+        const gp = split.stat?.gamesStarted || 0;
 
         if (pos === "C") gpC += gp;
         if (pos === "1B") gp1B += gp;
