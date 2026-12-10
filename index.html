@@ -184,6 +184,25 @@
         color: #004687;
     }
 
+    .table-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .csv-export {
+        flex: 0 0 auto;
+        min-height: 32px;
+        padding: 5px 12px;
+        border: 1px solid #ccc;
+        border-radius: 20px;
+        background: white;
+        color: #004687;
+        font-size: 0.8rem;
+        cursor: pointer;
+    }
+
     th.sortable {
         position: relative;
         padding-right: 18px;
@@ -260,6 +279,11 @@
             margin-top: 20px;
         }
 
+        .csv-export {
+            padding: 5px 9px;
+            font-size: 0.75rem;
+        }
+
         table {
             font-size: 0.8rem;
         }
@@ -329,7 +353,10 @@
     </div>
 
     <!-- PITCHER GRID -->
-    <h2 id="pitchersHeader">Pitchers</h2>
+    <h2 id="pitchersHeader" class="table-heading">
+        <span>Pitchers</span>
+        <button type="button" class="csv-export" data-table-id="pitcherGrid">Export CSV</button>
+    </h2>
     <table id="pitcherGrid">
         <thead>
             <tr>
@@ -361,7 +388,10 @@
     </table>
 
     <!-- BATTER GRID -->
-    <h2 id="battersHeader">Batters</h2>
+    <h2 id="battersHeader" class="table-heading">
+        <span>Batters</span>
+        <button type="button" class="csv-export" data-table-id="batterGrid">Export CSV</button>
+    </h2>
     <table id="batterGrid">
         <thead>
             <tr>
@@ -393,7 +423,10 @@
     </table>
 
     <!-- FIELDING GRID -->
-    <h2 id="fieldingHeader">Fielding</h2>
+    <h2 id="fieldingHeader" class="table-heading">
+        <span>Fielding</span>
+        <button type="button" class="csv-export" data-table-id="fieldingGrid">Export CSV</button>
+    </h2>
     <table id="fieldingGrid">
         <thead>
             <tr>
@@ -439,8 +472,8 @@ function hideSpinner() {
     document.getElementById("batterGrid").style.display = "table";
 
     // Show headers
-    document.getElementById("pitchersHeader").style.display = "block";
-    document.getElementById("battersHeader").style.display = "block";
+    document.getElementById("pitchersHeader").style.display = "flex";
+    document.getElementById("battersHeader").style.display = "flex";
 }
 
 function hideFooters() {
@@ -708,7 +741,7 @@ async function loadStatsForTeam(teamCode, mode) {
 
         if (mode === "season") {
             document.getElementById("fieldingGrid").style.display = "table";
-            document.getElementById("fieldingHeader").style.display = "block";
+            document.getElementById("fieldingHeader").style.display = "flex";
         } else {
             document.getElementById("fieldingGrid").style.display = "none";
             document.getElementById("fieldingHeader").style.display = "none";
@@ -1103,6 +1136,40 @@ function resetSortIndicators() {
         if (arrow) arrow.textContent = "";
     });
 }
+
+function exportTableToCsv(tableId) {
+    const table = document.getElementById(tableId);
+    const rows = Array.from(table.querySelectorAll("tr"))
+        .filter(row => row.getClientRects().length > 0);
+    const csv = rows.map(row => {
+        const cells = Array.from(row.querySelectorAll("th, td"));
+        return cells.map(cell => {
+            const cellCopy = cell.cloneNode(true);
+            cellCopy.querySelectorAll(".arrow").forEach(arrow => arrow.remove());
+            const value = cellCopy.textContent.trim();
+            return `"${value.replace(/"/g, '""')}"`;
+        }).join(",");
+    }).join("\r\n");
+
+    const teamCode = document.getElementById("teamSelect").value;
+    const mode = document.querySelector("#modeButtons button.active")?.dataset.mode;
+    const filename = `${teamCode}-${tableId}${mode ? `-${mode}` : ""}.csv`;
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+}
+
+document.querySelectorAll(".csv-export").forEach(button => {
+    button.addEventListener("click", () => {
+        exportTableToCsv(button.dataset.tableId);
+    });
+});
 
 loadRosters();
 
