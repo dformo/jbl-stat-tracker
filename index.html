@@ -29,7 +29,7 @@
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         outline: none;
         transition: 0.2s ease;
-        margin-bottom: 25px;
+        margin-bottom: 0;
     }
 
     #teamSelect:hover {
@@ -40,6 +40,80 @@
     #teamSelect:focus {
         border-color: #004687;
         box-shadow: 0 0 0 3px rgba(0,70,135,0.25);
+    }
+
+    .team-controls {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 25px;
+    }
+
+    .player-search {
+        position: relative;
+        flex: 0 1 320px;
+    }
+
+    #playerSearch {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 40px;
+        padding: 9px 14px;
+        font-size: 16px;
+        border: 1px solid #ccc;
+        border-radius: 20px;
+        outline: none;
+        background: white;
+    }
+
+    #playerSearch:focus {
+        border-color: #004687;
+        box-shadow: 0 0 0 3px rgba(0,70,135,0.25);
+    }
+
+    #playerSearchResults {
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        left: 0;
+        z-index: 5;
+        max-height: 280px;
+        overflow-y: auto;
+        padding: 4px 0;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        background: white;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+
+    .player-search-result {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        padding: 9px 12px;
+        border: 0;
+        background: white;
+        color: inherit;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    .player-search-result:hover,
+    .player-search-result:focus {
+        background: #f2f6fa;
+        outline: none;
+    }
+
+    .player-search-team {
+        color: #004687;
+        font-weight: 600;
+    }
+
+    .player-search-empty {
+        padding: 9px 12px;
+        color: #666;
     }
 
     #modeButtons {
@@ -200,6 +274,22 @@
             gap: 6px;
         }
 
+        .team-controls {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        #teamSelect,
+        .player-search {
+            width: 100%;
+        }
+
+        .player-search {
+            flex-basis: auto;
+        }
+
         #modeButtons button {
             width: 100%;
             font-size: 0.9rem;
@@ -219,7 +309,14 @@
 <div class="app-container">
     <h1>JBL Stat Tracker</h1>
 
-    <select id="teamSelect"></select>
+    <div class="team-controls">
+        <select id="teamSelect" aria-label="Select team"></select>
+        <div class="player-search">
+            <input id="playerSearch" type="search" placeholder="Search players..." autocomplete="off"
+                aria-label="Search players" aria-controls="playerSearchResults" aria-expanded="false">
+            <div id="playerSearchResults" aria-live="polite" hidden></div>
+        </div>
+    </div>
     <div id="modeButtons">
         <button data-mode="season">Season Totals</button>
         <button data-mode="today">Today</button>
@@ -699,6 +796,8 @@ async function loadStatsForTeam(teamCode, mode) {
 
 function populateTeamSelector() {
     const select = document.getElementById("teamSelect");
+    const playerSearch = document.getElementById("playerSearch");
+    const playerSearchResults = document.getElementById("playerSearchResults");
     const savedTeam = localStorage.getItem("selectedTeam");
 
     rosters.forEach(team => {
@@ -740,6 +839,71 @@ function populateTeamSelector() {
         // Load blank roster-only grids
         renderTeamRosterOnly(select.value);
     });
+
+    playerSearch.addEventListener("input", () => {
+        renderPlayerSearchResults(playerSearch.value, playerSearchResults, select);
+    });
+
+    document.addEventListener("click", event => {
+        if (!playerSearch.parentElement.contains(event.target)) {
+            playerSearchResults.hidden = true;
+            playerSearch.setAttribute("aria-expanded", "false");
+        }
+    });
+}
+
+function renderPlayerSearchResults(query, results, teamSelect) {
+    results.innerHTML = "";
+    const searchTerm = query.trim().toLocaleLowerCase();
+
+    if (!searchTerm) {
+        results.hidden = true;
+        document.getElementById("playerSearch").setAttribute("aria-expanded", "false");
+        return;
+    }
+
+    const matches = rosters.flatMap(team =>
+        team.players
+            .filter(player => player.name.toLocaleLowerCase().includes(searchTerm))
+            .map(player => ({ player, team }))
+    ).sort((a, b) =>
+        a.player.name.localeCompare(b.player.name) ||
+        a.team.team_code.localeCompare(b.team.team_code)
+    );
+
+    if (matches.length === 0) {
+        const emptyMessage = document.createElement("div");
+        emptyMessage.className = "player-search-empty";
+        emptyMessage.textContent = "No matching players";
+        results.appendChild(emptyMessage);
+    } else {
+        matches.forEach(({ player, team }) => {
+            const result = document.createElement("button");
+            result.type = "button";
+            result.className = "player-search-result";
+            result.setAttribute("aria-label", `${player.name}, team ${team.team_code}`);
+
+            const playerName = document.createElement("span");
+            playerName.textContent = player.name;
+
+            const teamCode = document.createElement("span");
+            teamCode.className = "player-search-team";
+            teamCode.textContent = team.team_code;
+
+            result.append(playerName, teamCode);
+            result.addEventListener("click", () => {
+                teamSelect.value = team.team_code;
+                teamSelect.dispatchEvent(new Event("change"));
+                document.getElementById("playerSearch").value = "";
+                results.hidden = true;
+                document.getElementById("playerSearch").setAttribute("aria-expanded", "false");
+            });
+            results.appendChild(result);
+        });
+    }
+
+    results.hidden = false;
+    document.getElementById("playerSearch").setAttribute("aria-expanded", "true");
 }
 
 async function fetchStats(mlb_id, group, mode) {
