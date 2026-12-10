@@ -512,6 +512,9 @@ async function loadRosters() {
 function renderTeamRosterOnly(teamCode) {
     const team = rosters.find(t => t.team_code === teamCode);
 
+    document.getElementById("fieldingHeader").style.display = "none";
+    document.getElementById("fieldingGrid").style.display = "none";
+
     const pitcherBody = document.querySelector("#pitcherGrid tbody");
     const batterBody = document.querySelector("#batterGrid tbody");
 
